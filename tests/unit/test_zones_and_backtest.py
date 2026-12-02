@@ -191,8 +191,8 @@ def test_dst_rule_inferred_from_gold_break():
     """27-30 Oct 2025: EU already on winter time, US not. A US-rule server has the break at
     server 00:00; an EU-rule server at 23:00."""
 
-    def gold(break_hour):
-        idx = pd.date_range("2025-10-27 00:00", "2025-10-31 00:00", freq="1min")
+    def gold(break_hour, freq="1min"):
+        idx = pd.date_range("2025-10-27 00:00", "2025-10-31 00:00", freq=freq)
         idx = idx[idx.hour != break_hour]
         return pd.DataFrame(
             {"open": 1.0, "high": 1.0, "low": 1.0, "close": 1.0, "volume": 1.0, "spread": 0.0}, index=idx
@@ -200,6 +200,8 @@ def test_dst_rule_inferred_from_gold_break():
 
     assert infer_rule(gold(0))["rule"] == "US"
     assert infer_rule(gold(23))["rule"] == "EU"
+    assert infer_rule(gold(0, "15min"))["rule"] == "US"
+    assert infer_rule(gold(23, "15min"))["rule"] == "EU"
 
 
 # ---------------------------------------------------------------- runner
