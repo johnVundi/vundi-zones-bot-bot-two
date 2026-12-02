@@ -39,3 +39,11 @@ Checks 1-7 and 9 PASS, 8 WARN (expected). Account confirmed hedging. Server cloc
 drift 0.1 min. Open point: in winter the EU and US rules both give UTC+2, so which daylight-saving
 dates the server follows is not yet proven. Stage 2 checks it in history (the gold daily break
 between the EU and US changeovers, late October and March) before the backtest uses summer data.
+
+## Correction (2 Dec 2026, 15:05 UTC)
+
+Check 6 passed wrongly: it only tested that *some* bars came back for the first week of 2022.
+The first export returned bars from late August 2026 only (~98,500 per symbol, the default
+"Max bars in chart" limit). Check 6 now requires the oldest returned bar to lie in that first
+week, and the export adds a warning when history starts more than 7 days late.
+`vundi-zones dst` on the exported gold data: EU rule (4 of 4 votes, Oct-Nov 2026 gap weeks).

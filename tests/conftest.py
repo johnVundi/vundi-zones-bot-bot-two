@@ -105,7 +105,7 @@ class FakeMT5:
         return NS(time=int(server_time.timestamp()), bid=1.1, ask=1.1001)
 
     def copy_rates_range(self, sym, tf, a, b):
-        return np.array([1])
+        return [{"time": int(pd.Timestamp(a).timestamp()) + 60}]
 
     def copy_rates_from_pos(self, sym, tf, start, count):
         return np.array([1])

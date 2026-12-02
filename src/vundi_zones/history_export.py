@@ -71,6 +71,12 @@ def export(mt5, settings: Settings, start: str, end: str, out_dir: str = "data/h
                 "server": a.server,
                 "sha256": hashlib.sha256(csv_path.read_bytes()).hexdigest(),
             }
+            gap_days = (pd.Timestamp(meta["first"]) - pd.Timestamp(start)).days
+            if gap_days > 7:
+                meta["warning"] = (
+                    f"history starts {gap_days} days after {start}: set MT5 Tools > Options > "
+                    "Charts > Max bars in chart = Unlimited, restart the terminal, export again"
+                )
             (out / f"{logical}_M1.json").write_text(json.dumps(meta, indent=2))
             results.append(meta)
         return results

@@ -144,27 +144,31 @@ class AccountCheck:
 
     # 6-7
     def history_and_live(self) -> None:
+        """M1 bars must reach back to history_from: the oldest bar returned for its first week
+        must lie in that week (MT5 returns only what the terminal holds, up to Max bars)."""
         tf = self.mt5.TIMEFRAME_M1
-        first, stale = [], []
+        first, stale, short = [], [], []
+        week_end = self.history_from + pd.Timedelta(days=7)
         for sym in self.resolved.values():
             rates = self.mt5.copy_rates_range(
-                sym,
-                tf,
-                self.history_from.to_pydatetime(),
-                (self.history_from + pd.Timedelta(days=7)).to_pydatetime(),
+                sym, tf, self.history_from.to_pydatetime(), week_end.to_pydatetime()
             )
-            has_start = rates is not None and len(rates) > 0
-            first.append(f"{sym}: " + (f"from {self.history_from.date()}" if has_start else "no M1 at start"))
+            oldest = None
+            if rates is not None and len(rates):
+                try:
+                    oldest = pd.Timestamp(int(rates[0]["time"]), unit="s")
+                except (TypeError, IndexError, KeyError, ValueError):
+                    oldest = None
+            if oldest is None or oldest >= week_end:
+                short.append(sym)
+                first.append(f"{sym}: no M1 bars in the week from {self.history_from.date()}")
+            else:
+                first.append(f"{sym}: from {oldest:%Y-%m-%d}")
             recent = self.mt5.copy_rates_from_pos(sym, tf, 0, 1)
             if recent is None or not len(recent):
                 stale.append(f"{sym}: no bars")
-        missing = [f for f in first if "no M1" in f]
-        self._add(
-            6,
-            "History",
-            WARN if missing else PASS,
-            "; ".join(first) + (" (scroll the M1 chart back or download history in MT5)" if missing else ""),
-        )
+        hint = " (set Tools > Options > Charts > Max bars in chart = Unlimited and restart MT5)"
+        self._add(6, "History", WARN if short else PASS, "; ".join(first) + (hint if short else ""))
         self._add(7, "Live data", FAIL if stale else PASS, "; ".join(stale) or "latest M1 bar available")
 
     # 8

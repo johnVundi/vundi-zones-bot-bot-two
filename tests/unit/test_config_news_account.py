@@ -125,3 +125,11 @@ def test_history_export_writes_csv_and_meta_and_refuses_bot1(settings, tmp_path)
     assert (tmp_path / "XAUUSD_M1.csv").read_text().startswith("time,open,high,low,close,tick_volume,spread")
     with pytest.raises(SystemExit):
         export(FakeMT5(login=57482159, now=NOW), settings, "2026-01-01", "2026-02-01", str(tmp_path))
+
+
+def test_history_check_warns_when_terminal_holds_only_recent_bars(settings):
+    mt5 = FakeMT5(now=NOW)
+    mt5.copy_rates_range = lambda sym, tf, a, b: [{"time": int(pd.Timestamp("2026-08-26").timestamp())}]
+    res = AccountCheck(mt5, settings, NOW).run()
+    hist = next(r for r in res if r.number == 6)
+    assert hist.status == "WARN" and "Max bars" in hist.detail
