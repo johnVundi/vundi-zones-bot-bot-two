@@ -20,3 +20,9 @@ edge, and three of his ideas tested on Bot 1's zones on 2 Dec 2026 did not impro
 
 Bot 2 can be backtested and run unattended. Japheth's discretionary plan quality is not
 captured; his archived plan files, if shared, are the only baseline for comparing the two.
+
+## Outcome (2 Dec 2026)
+
+The v0 baseline failed gate A (-0.16R, PF 0.79; experiments/baseline_v0/REPORT.md). The kill
+rule applies: Bot 2 moves to the next strategy family. Stage 1 infrastructure (clock, data,
+trigger engine, verify, export, simulator, limits) is kept and reused.
