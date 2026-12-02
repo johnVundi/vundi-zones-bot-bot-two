@@ -93,3 +93,35 @@ def test_account_check_selects_symbols_so_the_clock_can_be_read(settings):
     assert clock.status == PASS and "UTC+2" in clock.detail
     acct = next(r for r in res if r.number == 2)
     assert "hedging" in acct.detail
+
+
+def test_history_export_writes_csv_and_meta_and_refuses_bot1(settings, tmp_path):
+    import json
+
+    from vundi_zones.history_export import export
+
+    def rates(sym, tf, a, b):
+        t0 = int(pd.Timestamp(a).timestamp())
+        return [
+            {
+                "time": t0 + 60 * i,
+                "open": 1.0,
+                "high": 1.1,
+                "low": 0.9,
+                "close": 1.0,
+                "tick_volume": 3,
+                "spread": 12,
+                "real_volume": 0,
+            }
+            for i in range(3)
+        ]
+
+    mt5 = FakeMT5(now=NOW)
+    mt5.copy_rates_range = rates
+    res = export(mt5, settings, "2026-01-01", "2026-03-01", str(tmp_path))
+    assert {r["symbol"] for r in res} == {"EURUSD", "GBPUSD", "XAUUSD"}
+    meta = json.loads((tmp_path / "EURUSD_M1.json").read_text())
+    assert meta["broker_symbol"] == "EURUSD.Z" and meta["rows"] == 6 and len(meta["sha256"]) == 64
+    assert (tmp_path / "XAUUSD_M1.csv").read_text().startswith("time,open,high,low,close,tick_volume,spread")
+    with pytest.raises(SystemExit):
+        export(FakeMT5(login=57482159, now=NOW), settings, "2026-01-01", "2026-02-01", str(tmp_path))

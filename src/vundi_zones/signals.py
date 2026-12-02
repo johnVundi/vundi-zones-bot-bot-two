@@ -88,12 +88,19 @@ class ZoneTrigger:
         zones: list[Zone],
         rules: SignalRules | None = None,
         calendar: Calendar | None = None,
+        target_fn=None,
     ):
         self.instrument = instrument.upper()
         self.rules = rules or SignalRules()
         self.calendar = calendar
         self.zones = [z for z in zones if z.instrument.upper() == self.instrument]
+        # target_fn(zone, t) -> target price or None; when set, it replaces zone.main at the trigger
+        self.target_fn = target_fn
         self.log: list[dict] = []
+
+    def add_zones(self, zones: list[Zone]) -> None:
+        known = {z.key for z in self.zones}
+        self.zones += [z for z in zones if z.instrument.upper() == self.instrument and z.key not in known]
 
     # ---- guards
     def in_window(self, t: pd.Timestamp) -> bool:
@@ -165,6 +172,8 @@ class ZoneTrigger:
             if z.live_until is not None and t < z.live_until:
                 self.log.append(dict(time=t, zone=z.key, event="repeat"))
                 continue
+            if self.target_fn is not None:
+                z.main = self.target_fn(z, t)
             stop = z.stop if z.stop is not None else round(z.far - d * r.stop_atr * h1_atr, nd)
             b = z.near
             off = r.f_offset.get(self.instrument, 0.0)
