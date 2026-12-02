@@ -20,7 +20,7 @@ changes in ADR 0002 and ADR 0003. The stage 2 backtest decides whether it trades
 | Time | Entries 23:00-19:00 UTC (02:00-22:00 EAT). Open trades closed at 20:00 UTC | stage 1 / 4 |
 | News | No entries 30 min before to 15 min after high-impact USD (all), EUR (EURUSD), GBP (GBPUSD) events | stage 1 |
 | Risk | $10 per trade on a $1,000 sizing balance; never rounded up to the minimum lot (refused) | stage 4 |
-| Limits | $30 day stop; stop after 2 losses in a row (+/-0.05R does not count); one position per symbol (netting account); never GBPUSD and EURUSD in the same direction | stage 4 |
+| Limits | $30 day stop; stop after 2 losses in a row (+/-0.05R does not count); one position per symbol (enforced in code; account is hedging); never GBPUSD and EURUSD in the same direction | stage 4 |
 
 **Pre-registered variants** (one at a time, after the baseline): trend check on the previous
 day's value side; DXY filter; 1.5R minimum; 24 h exit; day-type rule. Each is kept only if it

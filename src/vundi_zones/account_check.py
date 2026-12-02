@@ -18,6 +18,7 @@ from .config import Settings
 PASS, WARN, FAIL, SKIP = "PASS", "WARN", "FAIL", "SKIP"
 DEMO_TRADE_MODE = 0  # mt5.ACCOUNT_TRADE_MODE_DEMO
 FULL_ACCESS = 4  # mt5.SYMBOL_TRADE_MODE_FULL
+MARGIN_MODES = {0: "netting", 1: "exchange", 2: "hedging"}  # mt5.ACCOUNT_MARGIN_MODE_*
 
 
 @dataclass
@@ -77,7 +78,8 @@ class AccountCheck:
             "Account",
             PASS,
             f"{acc.login} on {acc.server}, demo, {acc.currency} "
-            f"{acc.balance:,.2f}, leverage 1:{acc.leverage}, margin mode {acc.margin_mode}",
+            f"{acc.balance:,.2f}, leverage 1:{acc.leverage}, "
+            f"{MARGIN_MODES.get(acc.margin_mode, f'margin mode {acc.margin_mode}')}",
         )
         return True
 
@@ -90,6 +92,8 @@ class AccountCheck:
                 info = self.mt5.symbol_info(c)
                 if info is not None and info.trade_mode == FULL_ACCESS:
                     pick = c
+                    # live ticks arrive only for symbols in Market Watch (Bot 2's own terminal)
+                    self.mt5.symbol_select(c, True)
                     break
             if pick is None:
                 missing.append(f"{logical} (tried {', '.join(candidates)})")
@@ -115,7 +119,7 @@ class AccountCheck:
         sym = next(iter(self.resolved.values()), None)
         tick = self.mt5.symbol_info_tick(sym) if sym else None
         if tick is None:
-            self._add(5, "Server clock", SKIP, "no tick to read")
+            self._add(5, "Server clock", WARN, "no tick to read: run verify again while the market is open")
             return
         server = pd.Timestamp(tick.time, unit="s")
         offset_h = (server - self.now).total_seconds() / 3600

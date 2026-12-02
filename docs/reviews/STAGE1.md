@@ -24,3 +24,11 @@ Results: 33 tests pass; `ruff check` and `ruff format --check` clean.
 
 Zone builders, targets, backtester (stage 2); live signal loop and alerts (stage 3);
 execution (stage 4).
+
+## Verify on John's PC (2 Dec 2026, 14:50 UTC)
+
+Checks 1-4, 6, 7, 9 PASS; 8 WARN (no calendar yet, expected); 5 SKIP because EURUSD.Z was not in
+Market Watch, so no tick arrived. Fixed in the follow-up commit: verify now selects each symbol
+first, and a missing tick is a WARN. Findings: symbols EURUSD.Z, GBPUSD.Z, XAUUSDb; margin mode 2 =
+**hedging** (the earlier "Netting" title was before login completed); order_check accepted 0.01 lot
+on all three (margin $10.86 / $13.03 / $18.31). Re-run verify to close check 5.

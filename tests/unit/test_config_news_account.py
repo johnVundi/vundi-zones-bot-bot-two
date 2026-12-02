@@ -83,3 +83,13 @@ def test_account_check_flags_live_account_and_missing_symbols(settings):
 def test_account_check_reports_refused_order_check(settings):
     res = AccountCheck(FakeMT5(order_ok=False, now=NOW), settings, NOW).run()
     assert res[-1].number == 9 and res[-1].status == FAIL and "No money" in res[-1].detail
+
+
+def test_account_check_selects_symbols_so_the_clock_can_be_read(settings):
+    mt5 = FakeMT5(now=NOW)
+    res = AccountCheck(mt5, settings, NOW).run()
+    assert ("symbol_select", "EURUSD.Z", True) in mt5.calls
+    clock = next(r for r in res if r.number == 5)
+    assert clock.status == PASS and "UTC+2" in clock.detail
+    acct = next(r for r in res if r.number == 2)
+    assert "hedging" in acct.detail

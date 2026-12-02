@@ -39,12 +39,14 @@ class FakeMT5:
         symbols=("EURUSD.Z", "GBPUSD.Z", "XAUUSD"),
         now=None,
         order_ok=True,
+        need_select=True,
     ):
         self.calls = []
         self.login, self.server, self.path, self.trade_mode = login, server, path, trade_mode
         self.symbols = set(symbols)
         self.now = now or pd.Timestamp("2026-12-02 10:00")
         self.order_ok = order_ok
+        self.need_select = need_select  # real MT5: no ticks outside Market Watch
         self.requests = []
 
     def initialize(self, path=None, **kw):
@@ -68,8 +70,13 @@ class FakeMT5:
             currency="USD",
             balance=5000.0,
             leverage=100,
-            margin_mode=0,
+            margin_mode=2,
         )
+
+    def symbol_select(self, name, enable=True):
+        self.calls.append(("symbol_select", name, enable))
+        self.selected = getattr(self, "selected", set()) | {name}
+        return name in self.symbols
 
     def symbol_info(self, name):
         if name not in self.symbols:
@@ -92,6 +99,8 @@ class FakeMT5:
         )
 
     def symbol_info_tick(self, name):
+        if self.need_select and name not in getattr(self, "selected", set()):
+            return None
         server_time = self.now + pd.Timedelta(hours=2)  # EU winter: UTC+2
         return NS(time=int(server_time.timestamp()), bid=1.1, ask=1.1001)
 

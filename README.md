@@ -10,7 +10,7 @@ The bot cannot place, modify or cancel orders in this stage.
 
 | | |
 | --- | --- |
-| Account | HFM Demo Premium 57576117, server HFMarketsKE-Demo2, netting, USD, 1:100 |
+| Account | HFM Demo Premium 57576117, server HFMarketsKE-Demo2, hedging (MT5 margin mode 2), USD, 1:100 |
 | Terminal | `C:\MT5\VundiZones\terminal64.exe` (portable copy; never Bot 1's terminal) |
 | Risk | $10 per trade (1% of a $1,000 sizing balance), $30 day stop, stop after 2 losses in a row, minimum 2R |
 | Magic number | 2612001 |
