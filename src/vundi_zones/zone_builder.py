@@ -215,3 +215,69 @@ class TargetFinder:
         if not beyond:
             return None
         return min(beyond, key=lambda c: abs(c - z.near))
+
+
+# ---------------------------------------------------------------- strategy v1: Asia range fade
+ASIA_END_HOUR_UTC = 6
+ASIA_VALID_TO_HOUR_UTC = 15
+ASIA_MIN_D1_ATR = 0.15
+ASIA_MAX_D1_ATR = 0.60
+ASIA_WIDTH_ATR = 0.25
+
+
+def asia_range_zones(
+    instrument: str,
+    bars: pd.DataFrame,
+    h1: pd.DataFrame,
+    h1_atr: pd.Series,
+    d1: pd.DataFrame,
+    d1_atr: pd.Series,
+) -> list[Zone]:
+    """experiments/asia_fade_v1/PROTOCOL.md: fade false breaks of the overnight range.
+    Each zone carries its own target (the opposite Asia extreme)."""
+    zones = []
+    for day_start, row in d1.iterrows():
+        asia_end = pd.Timestamp(row["day"]).normalize() + pd.Timedelta(hours=ASIA_END_HOUR_UTC)
+        if asia_end <= day_start:
+            continue
+        seg = bars[(bars.index >= day_start) & (bars.index < asia_end)]
+        if len(seg) < 4:
+            continue
+        hi, lo = float(seg["high"].max()), float(seg["low"].min())
+        datr = value_at(d1_atr, d1["close_time"], day_start)
+        atr = value_at(h1_atr, h1["close_time"], asia_end)
+        if datr != datr or atr != atr or atr <= 0:
+            continue
+        width = hi - lo
+        if not (ASIA_MIN_D1_ATR * datr <= width <= ASIA_MAX_D1_ATR * datr):
+            continue
+        valid_to = pd.Timestamp(row["day"]).normalize() + pd.Timedelta(hours=ASIA_VALID_TO_HOUR_UTC)
+        tag = f"{pd.Timestamp(row['day']):%Y%m%d}"
+        w = ASIA_WIDTH_ATR * atr
+        zones.append(
+            Zone(
+                f"{tag}-AH",
+                instrument,
+                "short",
+                hi,
+                hi + w,
+                "asia_range",
+                main=lo,
+                valid_from=asia_end,
+                valid_to=valid_to,
+            )
+        )
+        zones.append(
+            Zone(
+                f"{tag}-AL",
+                instrument,
+                "long",
+                lo,
+                lo - w,
+                "asia_range",
+                main=hi,
+                valid_from=asia_end,
+                valid_to=valid_to,
+            )
+        )
+    return zones

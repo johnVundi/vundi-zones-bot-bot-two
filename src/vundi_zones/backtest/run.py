@@ -15,7 +15,7 @@ from ..indicators import atr
 from ..market_data import load_m1_csv, resample
 from ..news import Calendar
 from ..signals import SignalRules, ZoneTrigger
-from ..zone_builder import TargetFinder, daily_levels, swing_zones, value_area_zones
+from ..zone_builder import TargetFinder, asia_range_zones, daily_levels, swing_zones, value_area_zones
 from .metrics import breakdown, summarise
 from .portfolio import Limits, apply_limits
 from .simulator import simulate
@@ -38,19 +38,27 @@ def split_time(frames: dict[str, pd.DataFrame]) -> pd.Timestamp:
     return (start + (end - start) * DEV_FRACTION).normalize()
 
 
-def signals_for(instrument: str, m1: pd.DataFrame, calendar: Calendar | None, rules: SignalRules):
+def signals_for(
+    instrument: str, m1: pd.DataFrame, calendar: Calendar | None, rules: SignalRules, strategy: str = "v0"
+):
     m30, h1, d1 = resample(m1, "M30"), resample(m1, "H1"), resample(m1, "D")
     h1_atr, d1_atr = atr(h1, 14), atr(d1, 14)
-    levels = daily_levels(m1, d1)
-    pending = sorted(
-        value_area_zones(instrument, levels, m1, h1, h1_atr)
-        + swing_zones(instrument, h1, h1_atr, d1, d1_atr),
-        key=lambda z: z.valid_from,
-    )
+    if strategy == "asia_fade":
+        levels = []
+        zones = asia_range_zones(instrument, m1, h1, h1_atr, d1, d1_atr)
+    elif strategy == "v0":
+        levels = daily_levels(m1, d1)
+        zones = value_area_zones(instrument, levels, m1, h1, h1_atr) + swing_zones(
+            instrument, h1, h1_atr, d1, d1_atr
+        )
+    else:
+        raise ValueError(f"unknown strategy {strategy}")
+    pending = sorted(zones, key=lambda z: z.valid_from)
     cap = SPREAD_CAP_MEDIAN * float(m1["spread"].median())
     ask_hi = (m1["high"] + m1["spread"].clip(upper=cap).fillna(0)).resample("30min").max()
     trig = ZoneTrigger(instrument, [], rules, calendar)
-    trig.target_fn = TargetFinder(levels, trig.zones)
+    if strategy == "v0":  # v1 zones carry their own target
+        trig.target_fn = TargetFinder(levels, trig.zones)
     h1_close = h1["close_time"].values
     atr_vals = h1_atr.values
     out, k, j = [], 0, -1
@@ -83,6 +91,7 @@ def run(
     rules: SignalRules | None = None,
     out_dir: str | None = None,
     timeframe: str = "M1",
+    strategy: str = "v0",
 ) -> dict:
     rules = rules or SignalRules()
     calendar = Calendar.from_csv(calendar_path) if calendar_path else None
@@ -92,7 +101,7 @@ def run(
     for s, m1 in frames.items():
         if period == "dev":
             m1 = m1[m1.index < split]
-        for sig in signals_for(s, m1, calendar, rules):
+        for sig in signals_for(s, m1, calendar, rules, strategy):
             tr = simulate(sig, m1, cost=cost)
             if tr is not None and (period == "dev" or tr.signal_time >= split):
                 trades.append(tr)
@@ -113,6 +122,7 @@ def run(
         "cost_factor": cost,
         "rule": rule,
         "base_timeframe": timeframe,
+        "strategy": strategy,
         "min_r": rules.min_r,
         "candidates": len(trades),
         "refused": refused,
@@ -124,8 +134,10 @@ def run(
     if out_dir:
         p = Path(out_dir)
         p.mkdir(parents=True, exist_ok=True)
-        (p / f"{period}-{timeframe}-cost{cost:g}.json").write_text(json.dumps(result, indent=2, default=str))
+        (p / f"{strategy}-{period}-{timeframe}-cost{cost:g}.json").write_text(
+            json.dumps(result, indent=2, default=str)
+        )
         pd.DataFrame([t.__dict__ for t in taken]).to_csv(
-            p / f"{period}-{timeframe}-cost{cost:g}-trades.csv", index=False
+            p / f"{strategy}-{period}-{timeframe}-cost{cost:g}-trades.csv", index=False
         )
     return result

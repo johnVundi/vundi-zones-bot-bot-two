@@ -232,7 +232,38 @@ def test_runner_smoke_dev_never_reports_after_split(tmp_path, tf, freq):
     assert res["base_timeframe"] == tf
     assert res["period"] == "dev" and res["candidates"] >= 0
     trades = (
-        pd.read_csv(tmp_path / "out" / f"dev-{tf}-cost1-trades.csv") if res["all"]["n"] else pd.DataFrame()
+        pd.read_csv(tmp_path / "out" / f"v0-dev-{tf}-cost1-trades.csv") if res["all"]["n"] else pd.DataFrame()
     )
     if len(trades):
         assert (pd.to_datetime(trades["fill_time"]) < pd.Timestamp(res["split"])).all()
+
+
+def test_asia_range_zones_quiet_filter_window_and_target():
+    from vundi_zones.zone_builder import asia_range_zones
+
+    day = T("2026-12-02")
+    # forex day 2026-12-02 starts 2026-12-01 22:00 UTC; Asia until 06:00 UTC
+    idx = pd.date_range("2026-12-01 22:00", "2026-12-02 06:00", freq="15min", inclusive="left")
+    px = np.where(np.arange(len(idx)) % 2 == 0, 100.0, 101.0)
+    b = pd.DataFrame(
+        {"open": px, "high": px + 0.5, "low": px - 0.5, "close": px, "volume": 1.0, "spread": 0.0}, index=idx
+    )  # Asia range 99.5 .. 101.5 (width 2)
+    h1 = pd.DataFrame({"close_time": [T("2026-12-02 06:00")]}, index=[T("2026-12-02 05:00")])
+    d1 = pd.DataFrame(
+        {"close_time": [T("2026-12-01 22:00"), T("2026-12-02 22:00")], "day": [T("2026-12-01"), day]},
+        index=[T("2026-11-30 22:00"), T("2026-12-01 22:00")],
+    )
+    # D1 ATR known at the day start is the previous day's (5.0); width 2 = 0.4 x D1 ATR: quiet
+    zs = asia_range_zones(
+        "XAUUSD", b, h1, pd.Series([1.0], index=h1.index), d1, pd.Series([5.0, 9.9], index=d1.index)
+    )
+    short, long_ = zs
+    assert (short.near, short.far, short.main) == (101.5, 101.75, 99.5)
+    assert (long_.near, long_.far, long_.main) == (99.5, 99.25, 101.5)
+    assert short.valid_from == T("2026-12-02 06:00") and short.valid_to == T("2026-12-02 15:00")
+    assert (
+        asia_range_zones(
+            "XAUUSD", b, h1, pd.Series([1.0], index=h1.index), d1, pd.Series([2.0, 9.9], index=d1.index)
+        )
+        == []
+    )  # width 1.0 D1 ATR: too wide
