@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Private: never committed
+secrets/*
+!secrets/README.md
+config/bot.toml
+.artifacts/
+data/
+logs/
+results/
+*.secret
+.env
