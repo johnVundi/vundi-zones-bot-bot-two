@@ -3,7 +3,7 @@ name = "vundi-zones"
 version = "0.1.0"
 description = "Vundi Zones (Bot 2): mechanical zone-reaction demo trading bot for MT5"
 readme = "README.md"
-requires-python = ">=3.12"
+requires-python = ">=3.12,<3.13"
 dependencies = [
     "numpy>=2.0",
     "pandas>=2.2",
