@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -27,7 +28,15 @@ def _resolve(mt5, candidates) -> str | None:
     return None
 
 
-def export(mt5, settings: Settings, start: str, end: str, out_dir: str = "data/history") -> list[dict]:
+def export(
+    mt5,
+    settings: Settings,
+    start: str,
+    end: str,
+    out_dir: str = "data/history",
+    retries: int = 3,
+    wait_s: float = 3.0,
+) -> list[dict]:
     a = settings.account
     if not mt5.initialize(path=a.terminal_path):
         raise SystemExit(f"cannot attach to {a.terminal_path}: {mt5.last_error()}")
@@ -48,7 +57,14 @@ def export(mt5, settings: Settings, start: str, end: str, out_dir: str = "data/h
             info = mt5.symbol_info(sym)
             parts = []
             for a_, b_ in zip(months[:-1], months[1:], strict=True):
-                rates = mt5.copy_rates_range(sym, mt5.TIMEFRAME_M1, a_.to_pydatetime(), b_.to_pydatetime())
+                rates = None
+                for attempt in range(retries + 1):  # old months may still be downloading
+                    rates = mt5.copy_rates_range(
+                        sym, mt5.TIMEFRAME_M1, a_.to_pydatetime(), b_.to_pydatetime()
+                    )
+                    if (rates is not None and len(rates)) or attempt == retries:
+                        break
+                    time.sleep(wait_s)
                 if rates is not None and len(rates):
                     parts.append(pd.DataFrame(rates))
             if not parts:

@@ -118,13 +118,15 @@ def test_history_export_writes_csv_and_meta_and_refuses_bot1(settings, tmp_path)
 
     mt5 = FakeMT5(now=NOW)
     mt5.copy_rates_range = rates
-    res = export(mt5, settings, "2026-01-01", "2026-03-01", str(tmp_path))
+    res = export(mt5, settings, "2026-01-01", "2026-03-01", str(tmp_path), wait_s=0)
     assert {r["symbol"] for r in res} == {"EURUSD", "GBPUSD", "XAUUSD"}
     meta = json.loads((tmp_path / "EURUSD_M1.json").read_text())
     assert meta["broker_symbol"] == "EURUSD.Z" and meta["rows"] == 6 and len(meta["sha256"]) == 64
     assert (tmp_path / "XAUUSD_M1.csv").read_text().startswith("time,open,high,low,close,tick_volume,spread")
     with pytest.raises(SystemExit):
-        export(FakeMT5(login=57482159, now=NOW), settings, "2026-01-01", "2026-02-01", str(tmp_path))
+        export(
+            FakeMT5(login=57482159, now=NOW), settings, "2026-01-01", "2026-02-01", str(tmp_path), wait_s=0
+        )
 
 
 def test_history_check_warns_when_terminal_holds_only_recent_bars(settings):
