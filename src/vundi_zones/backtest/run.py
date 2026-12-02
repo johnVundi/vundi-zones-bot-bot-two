@@ -24,9 +24,12 @@ DEV_FRACTION = 0.70
 SPREAD_CAP_MEDIAN = 1.5
 
 
-def load_symbol(data_dir: str, logical: str, rule: str) -> pd.DataFrame:
-    meta = json.loads((Path(data_dir) / f"{logical}_M1.json").read_text())
-    return load_m1_csv(str(Path(data_dir) / f"{logical}_M1.csv"), "server", rule, point=meta["point"])
+def load_symbol(data_dir: str, logical: str, rule: str, timeframe: str = "M1") -> pd.DataFrame:
+    """Base bars (M1 or M15) in UTC. Everything else is built from them."""
+    meta = json.loads((Path(data_dir) / f"{logical}_{timeframe}.json").read_text())
+    return load_m1_csv(
+        str(Path(data_dir) / f"{logical}_{timeframe}.csv"), "server", rule, point=meta["point"]
+    )
 
 
 def split_time(frames: dict[str, pd.DataFrame]) -> pd.Timestamp:
@@ -79,10 +82,11 @@ def run(
     cost: float = 1.0,
     rules: SignalRules | None = None,
     out_dir: str | None = None,
+    timeframe: str = "M1",
 ) -> dict:
     rules = rules or SignalRules()
     calendar = Calendar.from_csv(calendar_path) if calendar_path else None
-    frames = {s: load_symbol(data_dir, s, rule) for s in symbols}
+    frames = {s: load_symbol(data_dir, s, rule, timeframe) for s in symbols}
     split = split_time(frames)
     trades = []
     for s, m1 in frames.items():
@@ -108,6 +112,7 @@ def run(
         "split": str(split),
         "cost_factor": cost,
         "rule": rule,
+        "base_timeframe": timeframe,
         "min_r": rules.min_r,
         "candidates": len(trades),
         "refused": refused,
@@ -119,6 +124,8 @@ def run(
     if out_dir:
         p = Path(out_dir)
         p.mkdir(parents=True, exist_ok=True)
-        (p / f"{period}-cost{cost:g}.json").write_text(json.dumps(result, indent=2, default=str))
-        pd.DataFrame([t.__dict__ for t in taken]).to_csv(p / f"{period}-cost{cost:g}-trades.csv", index=False)
+        (p / f"{period}-{timeframe}-cost{cost:g}.json").write_text(json.dumps(result, indent=2, default=str))
+        pd.DataFrame([t.__dict__ for t in taken]).to_csv(
+            p / f"{period}-{timeframe}-cost{cost:g}-trades.csv", index=False
+        )
     return result

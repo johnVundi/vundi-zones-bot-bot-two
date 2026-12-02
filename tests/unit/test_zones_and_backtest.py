@@ -203,9 +203,10 @@ def test_dst_rule_inferred_from_gold_break():
 
 
 # ---------------------------------------------------------------- runner
-def test_runner_smoke_dev_never_reports_after_split(tmp_path):
+@pytest.mark.parametrize("tf,freq", [("M1", "1min"), ("M15", "15min")])
+def test_runner_smoke_dev_never_reports_after_split(tmp_path, tf, freq):
     rng = np.random.default_rng(1)
-    idx = pd.date_range("2026-01-05 00:00", "2026-03-27 00:00", freq="1min")
+    idx = pd.date_range("2026-01-05 00:00", "2026-03-27 00:00", freq=freq)
     idx = idx[idx.day_of_week < 5]
     for sym, px, step in (("EURUSD", 1.10, 0.00008), ("GBPUSD", 1.30, 0.0001), ("XAUUSD", 2000.0, 0.3)):
         close = px + np.cumsum(rng.normal(0, step, len(idx)))
@@ -220,11 +221,16 @@ def test_runner_smoke_dev_never_reports_after_split(tmp_path):
                 "spread": 10,
             }
         )
-        df.to_csv(tmp_path / f"{sym}_M1.csv", index=False)
+        df.to_csv(tmp_path / f"{sym}_{tf}.csv", index=False)
         point = 0.01 if sym == "XAUUSD" else 0.00001
-        (tmp_path / f"{sym}_M1.json").write_text(json.dumps({"point": point}))
-    res = run(str(tmp_path), ["EURUSD", "GBPUSD", "XAUUSD"], "dev", out_dir=str(tmp_path / "out"))
+        (tmp_path / f"{sym}_{tf}.json").write_text(json.dumps({"point": point}))
+    res = run(
+        str(tmp_path), ["EURUSD", "GBPUSD", "XAUUSD"], "dev", out_dir=str(tmp_path / "out"), timeframe=tf
+    )
+    assert res["base_timeframe"] == tf
     assert res["period"] == "dev" and res["candidates"] >= 0
-    trades = pd.read_csv(tmp_path / "out" / "dev-cost1-trades.csv") if res["all"]["n"] else pd.DataFrame()
+    trades = (
+        pd.read_csv(tmp_path / "out" / f"dev-{tf}-cost1-trades.csv") if res["all"]["n"] else pd.DataFrame()
+    )
     if len(trades):
         assert (pd.to_datetime(trades["fill_time"]) < pd.Timestamp(res["split"])).all()

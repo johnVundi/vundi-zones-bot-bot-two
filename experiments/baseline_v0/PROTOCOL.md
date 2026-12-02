@@ -69,3 +69,23 @@ By symbol, by zone source (value area vs swing), by year; trades per weekday; re
 - M1 fill model: B/F in one bar -> F; stop and target in one bar -> stop; no slippage beyond spread.
 - Value areas use HFM tick volume, not exchange volume.
 - One broker, three USD-related symbols; results are not independent across symbols.
+
+## Addendum A (2 Dec 2026, before any backtest was run)
+
+**Why:** the Bot 2 terminal returns M1 history only from 21-26 Aug 2026 (~98,500 bars per symbol,
+the MT5 "Max bars" limit), both from `vundi-zones export` and from MT5's own Bars-tab export.
+Three months cannot meet the trade-count bars. No backtest had been run on that data.
+
+**Change:** the base data becomes **M15** bars from the same account and terminal, 2022-01-01 to
+the export date (`vundi-zones export --tf M15`). Everything else in this protocol is unchanged.
+
+| Part | M1 plan | M15 (now) |
+| --- | --- | --- |
+| Value-area profile | built from M1 bars | built from M15 bars (coarser volume spread) |
+| M30 / H1 / D1 bars | resampled from M1 | resampled from M15 |
+| Ask touch for shorts | max over M1 of high + capped spread | max over M15 of high + capped spread |
+| Fills | M1 path | M15 path, same rules: B/F in one bar -> F; stop and target in one bar -> stop |
+
+Effect: fills are judged on 15-minute bars, so more stop-and-target-in-one-bar cases are scored as
+losses. This makes the test **more conservative**, not less. If M15 history from the terminal also
+starts after 2023-01-01, the run stops and a new addendum is written before anything else.

@@ -1,4 +1,4 @@
-"""M1 fill simulation for one signal.
+"""Fill simulation for one signal on base bars (M1, or M15 when M1 history is too short).
 
 Bars are bid prices; a buy fills and a short exits at the ask (bid + bar spread x cost factor).
 Fill rules adapted from Japheth's goldbot/zonereplay.py `sim_order` (see NOTICE.md):
@@ -39,6 +39,12 @@ class Trade:
     exit_reason: str  # "target", "stop", "time"
     r: float  # result in R after spread, risk = |planned entry - stop|
     risk_price: float
+
+
+def _bar_len(times: pd.DatetimeIndex) -> pd.Timedelta:
+    if len(times) < 2:
+        return pd.Timedelta(minutes=1)
+    return pd.Timedelta(np.median(np.diff(times.values)))
 
 
 def time_exit_after(t: pd.Timestamp) -> pd.Timestamp:
@@ -144,7 +150,7 @@ def simulate(sig: Signal, m1: pd.DataFrame, cost: float = 1.0, default_spread: f
         stop,
         target,
         times[fill_i],
-        times[last] + pd.Timedelta(minutes=1),
+        times[last] + _bar_len(times),
         exit_px,
         "time",
         d * (exit_px - entry) / risk,

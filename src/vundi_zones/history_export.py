@@ -1,6 +1,6 @@
-"""Read-only M1 history export from Bot 2's terminal to data/history/.
+"""Read-only bar history export (M1 or M15) from Bot 2's terminal to data/history/.
 
-Writes <LOGICAL>_M1.csv in MT5 *server* time with spread in points (as MT5 stores it), plus
+Writes <LOGICAL>_<TF>.csv in MT5 *server* time with spread in points (as MT5 stores it), plus
 <LOGICAL>_M1.json with symbol, point, digits, rows, first/last bar and a SHA-256 of the CSV.
 Nothing is sent to the broker.
 """
@@ -34,8 +34,9 @@ def export(
     start: str,
     end: str,
     out_dir: str = "data/history",
-    retries: int = 3,
-    wait_s: float = 3.0,
+    retries: int = 2,
+    wait_s: float = 2.0,
+    timeframe: str = "M1",
 ) -> list[dict]:
     a = settings.account
     if not mt5.initialize(path=a.terminal_path):
@@ -60,7 +61,7 @@ def export(
                 rates = None
                 for attempt in range(retries + 1):  # old months may still be downloading
                     rates = mt5.copy_rates_range(
-                        sym, mt5.TIMEFRAME_M1, a_.to_pydatetime(), b_.to_pydatetime()
+                        sym, getattr(mt5, f"TIMEFRAME_{timeframe}"), a_.to_pydatetime(), b_.to_pydatetime()
                     )
                     if (rates is not None and len(rates)) or attempt == retries:
                         break
@@ -72,7 +73,7 @@ def export(
                 continue
             df = pd.concat(parts).drop_duplicates("time").sort_values("time")
             df["time"] = pd.to_datetime(df["time"], unit="s").dt.strftime("%Y-%m-%d %H:%M")
-            csv_path = out / f"{logical}_M1.csv"
+            csv_path = out / f"{logical}_{timeframe}.csv"
             df[COLUMNS].to_csv(csv_path, index=False)
             meta = {
                 "symbol": logical,
@@ -80,6 +81,7 @@ def export(
                 "point": info.point,
                 "digits": info.digits,
                 "clock": "server",
+                "timeframe": timeframe,
                 "rows": int(len(df)),
                 "first": df["time"].iloc[0],
                 "last": df["time"].iloc[-1],
@@ -93,7 +95,7 @@ def export(
                     f"history starts {gap_days} days after {start}: set MT5 Tools > Options > "
                     "Charts > Max bars in chart = Unlimited, restart the terminal, export again"
                 )
-            (out / f"{logical}_M1.json").write_text(json.dumps(meta, indent=2))
+            (out / f"{logical}_{timeframe}.json").write_text(json.dumps(meta, indent=2))
             results.append(meta)
         return results
     finally:

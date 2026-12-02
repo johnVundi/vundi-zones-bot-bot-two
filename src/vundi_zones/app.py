@@ -51,7 +51,7 @@ def _export(args) -> int:
     from .history_export import export
 
     end = args.to or f"{utc_now():%Y-%m-%d}"
-    for r in export(_mt5(), load(args.config), args.start, end, args.out):
+    for r in export(_mt5(), load(args.config), args.start, end, args.out, timeframe=args.tf):
         print(r)
     return 0
 
@@ -60,7 +60,7 @@ def _dst(args) -> int:
     from .dst_check import infer_rule
     from .market_data import load_m1_csv
 
-    gold = load_m1_csv(f"{args.data}/XAUUSD_M1.csv", clock="utc")  # keep server time: no conversion
+    gold = load_m1_csv(f"{args.data}/XAUUSD_{args.tf}.csv", clock="utc")  # keep server time: no conversion
     res = infer_rule(gold)
     print(res)
     return 0 if res["rule"] != "unknown" else 1
@@ -79,6 +79,7 @@ def _backtest(args) -> int:
         args.calendar,
         args.cost,
         out_dir=args.out,
+        timeframe=args.tf,
     )
     print(
         json.dumps(
@@ -101,8 +102,10 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("--from", dest="start", default="2022-01-01")
     e.add_argument("--to", default=None)
     e.add_argument("--out", default="data/history")
+    e.add_argument("--tf", choices=["M1", "M15"], default="M15")
     dp = sub.add_parser("dst", help="infer the server's daylight-saving rule from gold history")
     dp.add_argument("--data", default="data/history")
+    dp.add_argument("--tf", choices=["M1", "M15"], default="M15")
     b = sub.add_parser("backtest", help="run the strategy v0 backtest")
     b.add_argument("--period", choices=["dev", "holdout"], required=True)
     b.add_argument("--data", default="data/history")
@@ -110,6 +113,7 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--calendar", default="config/calendar_usd.csv")
     b.add_argument("--cost", type=float, default=1.0)
     b.add_argument("--out", default="results")
+    b.add_argument("--tf", choices=["M1", "M15"], default="M15")
     args = ap.parse_args(argv)
     try:
         if args.cmd == "config":
