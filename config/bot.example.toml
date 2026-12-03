@@ -24,3 +24,11 @@ XAUUSD = ["XAUUSDb", "XAUUSD.Z", "XAUUSD"]
 [clock]
 # daylight-saving dates the broker server clock follows: "EU" or "US" (verify measures it)
 server_dst_rule = "EU"
+
+[execution]
+# Execution test (ADR 0004): London opening-range breakout, known negative in backtest (-0.08R).
+# false = dry run (decisions journaled, nothing sent). Set true to place demo orders.
+enabled = false
+strategy = "orb"
+max_entry_delay_min = 5.0
+max_drift_risk = 0.25

@@ -5,7 +5,7 @@ account. It fades price at yesterday's value-area edges and fresh H1 swing level
 after an M30 candle tests a level and closes back away from it. The entry engine is ported
 from Japheth's gold-zone-bot (see [NOTICE.md](NOTICE.md)); the zones are computed by code.
 
-**Status: stage 3 (shadow forward test).** The mechanical strategies v0 and v1 failed their
+**Status: stage 4 (execution test) + stage 3 (shadow).** The mechanical strategies v0 and v1 failed their
 pre-registered backtests (experiments/*/REPORT.md). Bot 2 now records live signals and paper
 outcomes for John's own plan zones and for v0 as a control. It cannot place, modify or cancel orders.
 
@@ -40,6 +40,20 @@ uv run ruff check .            # lint
 ```
 
 `verify` saves its report to `.artifacts/vzn-demo/reports/`.
+
+### Order engine (stage 4, execution test, ADR 0004)
+
+Places London opening-range breakout orders on the demo account, automatically. The strategy is
+known to be slightly negative in backtest; this tests execution, not the strategy.
+
+```powershell
+uv run vundi-zones run --once        # one pass (dry run unless [execution] enabled = true)
+uv run vundi-zones run               # keep running; Ctrl+C stops
+New-Item .artifacts\vzn-demo\STOP     # stop NEW orders at once (delete the file to resume)
+```
+
+Turn orders on in `config/bot.toml`: `[execution]` `enabled = true`. Journal:
+`.artifacts/vzn-demo/exec/journal.jsonl`.
 
 ### Shadow test (stage 3)
 

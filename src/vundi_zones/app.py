@@ -160,6 +160,39 @@ def _shadow(args) -> int:
         mt5.shutdown()
 
 
+def _run(args) -> int:
+    import time
+
+    from .executor import Executor
+
+    mt5 = _mt5()
+    settings = load(args.config)
+    symbols = _attach(mt5, settings)
+    ex = Executor(mt5, settings, symbols, args.out, args.stop_file, Calendar.from_csv(args.calendar))
+    mode = "LIVE DEMO ORDERS" if settings.execution.enabled else "DRY RUN (nothing is sent)"
+    print(
+        f"Vundi Zones order engine on {settings.account.login}: {mode}. London ORB execution test "
+        f"(ADR 0004). Stop new orders: create {args.stop_file}. Ctrl+C stops."
+    )
+    why = ex.guard()
+    if why:
+        print(f"WARNING: {why}: orders will be refused until fixed")
+    try:
+        while True:
+            now = utc_now()
+            for e in ex.step(now):
+                detail = e.get("reason") or e.get("request", {}).get("comment", "")
+                print(f"[{fmt_local(now)}] {e['event']}: {e.get('tag', '')} {detail}")
+            if args.once:
+                return 0
+            time.sleep(max(5.0, 60 - utc_now().second + 2))
+    except KeyboardInterrupt:
+        print("stopped (open positions keep their server-side stop and target)")
+        return 0
+    finally:
+        mt5.shutdown()
+
+
 def _shadow_report(args) -> int:
     import json
 
@@ -198,6 +231,11 @@ def main(argv: list[str] | None = None) -> int:
     sh.add_argument("--plans", default="plans")
     sh.add_argument("--calendar", default="config/calendar_usd.csv")
     sh.add_argument("--out", default=SHADOW_DIR)
+    rn = sub.add_parser("run", help="order engine: London ORB execution test")
+    rn.add_argument("--once", action="store_true")
+    rn.add_argument("--calendar", default="config/calendar_usd.csv")
+    rn.add_argument("--out", default=".artifacts/vzn-demo/exec")
+    rn.add_argument("--stop-file", default=".artifacts/vzn-demo/STOP")
     sr = sub.add_parser("shadow-report", help="paper results per source")
     sr.add_argument("--out", default=SHADOW_DIR)
     args = ap.parse_args(argv)
@@ -212,6 +250,7 @@ def main(argv: list[str] | None = None) -> int:
             "backtest": _backtest,
             "shadow": _shadow,
             "shadow-report": _shadow_report,
+            "run": _run,
         }[args.cmd]
         return handler(args)
     except ConfigError as e:

@@ -36,11 +36,20 @@ class RiskSettings:
 
 
 @dataclass(frozen=True)
+class ExecutionSettings:
+    enabled: bool = False  # False = dry run: decisions are journaled, nothing is sent
+    strategy: str = "orb"
+    max_entry_delay_min: float = 5.0  # skip a signal older than this after its bar closed
+    max_drift_risk: float = 0.25  # skip if price moved more than this x the planned risk
+
+
+@dataclass(frozen=True)
 class Settings:
     account: AccountSettings
     risk: RiskSettings = field(default_factory=RiskSettings)
     symbols: dict[str, tuple[str, ...]] = field(default_factory=lambda: dict(DEFAULT_SYMBOLS))
     server_dst_rule: str = "EU"
+    execution: ExecutionSettings = field(default_factory=ExecutionSettings)
 
     def summary(self) -> str:
         r = self.risk
@@ -70,6 +79,8 @@ def _validate(s: Settings) -> Settings:
         raise ConfigError("clock.server_dst_rule must be EU or US")
     if not s.symbols:
         raise ConfigError("at least one symbol is required")
+    if s.execution.strategy != "orb":
+        raise ConfigError("execution.strategy must be orb (the only strategy with an order engine)")
     return s
 
 
@@ -88,7 +99,10 @@ def from_dict(data: dict) -> Settings:
     risk = RiskSettings(**data.get("risk", {}))
     symbols = {k.upper(): tuple(v) for k, v in data.get("symbols", DEFAULT_SYMBOLS).items()}
     rule = data.get("clock", {}).get("server_dst_rule", "EU")
-    return _validate(Settings(account=account, risk=risk, symbols=symbols, server_dst_rule=rule))
+    execution = ExecutionSettings(**data.get("execution", {}))
+    return _validate(
+        Settings(account=account, risk=risk, symbols=symbols, server_dst_rule=rule, execution=execution)
+    )
 
 
 def load(path: str | Path = "config/bot.toml") -> Settings:
