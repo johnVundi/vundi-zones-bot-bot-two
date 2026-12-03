@@ -86,7 +86,10 @@ def ex(tmp_path, mt5=None, enabled=True):
     )
 
 
-def gold_long(close=100.6, hi=100.5, lo=99.5, trig=T("2026-12-03 09:15")):
+TRIG = T("2026-12-03 09:15")
+
+
+def gold_long(close=100.6, hi=100.5, lo=99.5, trig=TRIG):
     return Setup("XAUUSD", DAY, "long", trig - pd.Timedelta(minutes=15), trig, close, hi, lo)
 
 
