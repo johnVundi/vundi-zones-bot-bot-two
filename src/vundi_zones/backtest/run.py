@@ -17,6 +17,7 @@ from ..news import Calendar
 from ..signals import SignalRules, ZoneTrigger
 from ..zone_builder import TargetFinder, asia_range_zones, daily_levels, swing_zones, value_area_zones
 from .metrics import breakdown, summarise
+from .orb import orb_trades
 from .portfolio import Limits, apply_limits
 from .simulator import simulate
 
@@ -112,10 +113,15 @@ def run(
     for s, m1 in frames.items():
         if period == "dev":
             m1 = m1[m1.index < split]
-        for sig in signals_for(s, m1, calendar, rules, strategy):
-            tr = simulate(sig, m1, cost=cost)
-            if tr is not None and (period == "dev" or tr.signal_time >= split):
-                trades.append(tr)
+        if strategy == "orb":
+            produced = orb_trades(s, m1, calendar, cost)
+        else:
+            produced = [
+                tr
+                for sig in signals_for(s, m1, calendar, rules, strategy)
+                if (tr := simulate(sig, m1, cost=cost)) is not None
+            ]
+        trades += [tr for tr in produced if period == "dev" or tr.signal_time >= split]
     decisions = apply_limits(trades, Limits())
     taken = [d.trade for d in decisions if d.taken]
     refused: dict[str, int] = {}

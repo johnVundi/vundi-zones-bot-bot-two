@@ -186,7 +186,7 @@ def main(argv: list[str] | None = None) -> int:
     dp.add_argument("--tf", choices=["M1", "M15"], default="M15")
     b = sub.add_parser("backtest", help="run the strategy v0 backtest")
     b.add_argument("--period", choices=["dev", "holdout"], required=True)
-    b.add_argument("--strategy", choices=["v0", "asia_fade"], default="asia_fade")
+    b.add_argument("--strategy", choices=["v0", "asia_fade", "orb"], default="orb")
     b.add_argument("--data", default="data/history")
     b.add_argument("--rule", choices=["EU", "US"], default="EU")
     b.add_argument("--calendar", default="config/calendar_usd.csv")
