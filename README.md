@@ -41,6 +41,16 @@ uv run ruff check .            # lint
 
 `verify` saves its report to `.artifacts/vzn-demo/reports/`.
 
+### Background running (ADR 0005), like Bot 1
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\windows\install-autostart.ps1   # once
+powershell -File scripts\windows\watch-bot.ps1            # follow the order engine log
+powershell -File scripts\windows\watch-bot.ps1 shadow     # follow the shadow log
+powershell -File scripts\windows\stop-bot.ps1             # stop both (Bot 1 untouched)
+powershell -File scripts\windows\start-bot.ps1            # start again
+```
+
 ### Order engine (stage 4, execution test, ADR 0004)
 
 Places London opening-range breakout orders on the demo account, automatically. The strategy is
