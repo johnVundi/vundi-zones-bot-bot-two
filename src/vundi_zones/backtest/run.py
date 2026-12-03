@@ -39,11 +39,20 @@ def split_time(frames: dict[str, pd.DataFrame]) -> pd.Timestamp:
 
 
 def signals_for(
-    instrument: str, m1: pd.DataFrame, calendar: Calendar | None, rules: SignalRules, strategy: str = "v0"
+    instrument: str,
+    m1: pd.DataFrame,
+    calendar: Calendar | None,
+    rules: SignalRules,
+    strategy: str = "v0",
+    plan_zones: list | None = None,
+    closed_by: pd.Timestamp | None = None,
 ):
     m30, h1, d1 = resample(m1, "M30"), resample(m1, "H1"), resample(m1, "D")
     h1_atr, d1_atr = atr(h1, 14), atr(d1, 14)
-    if strategy == "asia_fade":
+    if strategy == "plan":  # zones written by a person; each carries its target
+        levels = []
+        zones = [z for z in (plan_zones or []) if z.instrument == instrument]
+    elif strategy == "asia_fade":
         levels = []
         zones = asia_range_zones(instrument, m1, h1, h1_atr, d1, d1_atr)
     elif strategy == "v0":
@@ -62,6 +71,8 @@ def signals_for(
     h1_close = h1["close_time"].values
     atr_vals = h1_atr.values
     out, k, j = [], 0, -1
+    if closed_by is not None:
+        m30 = m30[m30["close_time"] <= closed_by]
     for t_open, bar in m30.iterrows():
         t = bar.close_time
         while k < len(pending) and pending[k].valid_from < t:

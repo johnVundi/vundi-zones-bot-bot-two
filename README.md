@@ -5,8 +5,9 @@ account. It fades price at yesterday's value-area edges and fresh H1 swing level
 after an M30 candle tests a level and closes back away from it. The entry engine is ported
 from Japheth's gold-zone-bot (see [NOTICE.md](NOTICE.md)); the zones are computed by code.
 
-**Status: stage 1 (foundation).** No zone builder, no backtest and no order sending yet.
-The bot cannot place, modify or cancel orders in this stage.
+**Status: stage 3 (shadow forward test).** The mechanical strategies v0 and v1 failed their
+pre-registered backtests (experiments/*/REPORT.md). Bot 2 now records live signals and paper
+outcomes for John's own plan zones and for v0 as a control. It cannot place, modify or cancel orders.
 
 | | |
 | --- | --- |
@@ -39,6 +40,17 @@ uv run ruff check .            # lint
 ```
 
 `verify` saves its report to `.artifacts/vzn-demo/reports/`.
+
+### Shadow test (stage 3)
+
+```powershell
+uv run vundi-zones shadow --once     # one pass: check it works
+uv run vundi-zones shadow            # keep running; checks after every M30 close; Ctrl+C stops
+uv run vundi-zones shadow-report     # paper results per source
+```
+
+Write the day's zones in `plans/YYYY-MM-DD.json` (see `plans/README.md`). Journal files:
+`.artifacts/vzn-demo/shadow/signals.jsonl` and `outcomes.jsonl`.
 
 ## Rules for every change
 

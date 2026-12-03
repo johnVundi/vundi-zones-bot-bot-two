@@ -10,9 +10,12 @@ import argparse
 import sys
 from pathlib import Path
 
+import pandas as pd
+
 from . import __version__
 from .clock import fmt_local, utc_now
 from .config import ConfigError, load
+from .news import Calendar
 
 REPORT_DIR = Path(".artifacts/vzn-demo/reports")
 
@@ -92,6 +95,80 @@ def _backtest(args) -> int:
     return 0
 
 
+SHADOW_DIR = ".artifacts/vzn-demo/shadow"
+
+
+def _attach(mt5, settings) -> dict[str, str]:
+    """Attach read-only to Bot 2's own terminal and account; resolve broker symbols."""
+    a = settings.account
+    if not mt5.initialize(path=a.terminal_path):
+        raise SystemExit(f"cannot attach to {a.terminal_path}: {mt5.last_error()}")
+    acc = mt5.account_info()
+    if acc is None or acc.login != a.login or acc.login in a.forbidden_logins:
+        mt5.shutdown()
+        raise SystemExit(f"terminal is not logged in to {a.login}: refusing to run")
+    symbols = {}
+    for logical, cands in settings.symbols.items():
+        for c in cands:
+            info = mt5.symbol_info(c)
+            if info is not None and info.trade_mode == 4:
+                mt5.symbol_select(c, True)
+                symbols[logical] = c
+                break
+    return symbols
+
+
+def _print_poll(res: dict) -> None:
+    print(
+        f"[{res['time']}] plan zones: {res['plan_zones']}, new signals: {len(res['new_signals'])}, "
+        f"new outcomes: {len(res['new_outcomes'])}"
+    )
+    for s in res["new_signals"]:
+        flag = "SIGNAL" if s["tradable"] else "skip  "
+        why = s["blocked"] or "; ".join(s["notes"]) or s["mode"]
+        print(f"  {flag} {s['source']:<4} {s['symbol']} {s['side']:<5} {s['zone']} at {s['time']} ({why})")
+    for o in res["new_outcomes"]:
+        print(f"  RESULT {o['source']:<4} {o['symbol']} {o['result']} {o['r']:+.2f}R  ({o['id']})")
+    for n in res["notes"]:
+        print(f"  note: {n}")
+
+
+def _shadow(args) -> int:
+    import time
+
+    from .shadow import poll
+
+    mt5 = _mt5()
+    settings = load(args.config)
+    symbols = _attach(mt5, settings)
+    calendar = Calendar.from_csv(args.calendar)
+    print(f"Shadow test on {settings.account.login}: {symbols}. Signals only, no orders. Ctrl+C stops.")
+    try:
+        while True:
+            _print_poll(
+                poll(mt5, symbols, utc_now(), args.out, args.plans, calendar, settings.server_dst_rule)
+            )
+            if args.once:
+                return 0
+            now = utc_now()
+            nxt = now.floor("30min") + pd.Timedelta(minutes=30, seconds=20)
+            time.sleep(max(5.0, (nxt - utc_now()).total_seconds()))
+    except KeyboardInterrupt:
+        print("stopped")
+        return 0
+    finally:
+        mt5.shutdown()
+
+
+def _shadow_report(args) -> int:
+    import json
+
+    from .shadow import report
+
+    print(json.dumps(report(args.out), indent=2))
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="vundi-zones", description="Vundi Zones (Bot 2)")
     ap.add_argument("--config", default="config/bot.toml")
@@ -116,12 +193,26 @@ def main(argv: list[str] | None = None) -> int:
     b.add_argument("--cost", type=float, default=1.0)
     b.add_argument("--out", default="results")
     b.add_argument("--tf", choices=["M1", "M15"], default="M15")
+    sh = sub.add_parser("shadow", help="live signals and paper outcomes, no orders")
+    sh.add_argument("--once", action="store_true")
+    sh.add_argument("--plans", default="plans")
+    sh.add_argument("--calendar", default="config/calendar_usd.csv")
+    sh.add_argument("--out", default=SHADOW_DIR)
+    sr = sub.add_parser("shadow-report", help="paper results per source")
+    sr.add_argument("--out", default=SHADOW_DIR)
     args = ap.parse_args(argv)
     try:
         if args.cmd == "config":
             print(load(args.config).summary())
             return 0
-        handler = {"verify": _verify, "export": _export, "dst": _dst, "backtest": _backtest}[args.cmd]
+        handler = {
+            "verify": _verify,
+            "export": _export,
+            "dst": _dst,
+            "backtest": _backtest,
+            "shadow": _shadow,
+            "shadow-report": _shadow_report,
+        }[args.cmd]
         return handler(args)
     except ConfigError as e:
         print(f"Config error: {e}")

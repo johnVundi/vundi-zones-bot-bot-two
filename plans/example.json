@@ -1,0 +1,8 @@
+{
+  "date": "2026-12-04",
+  "zones": [
+    {"id": "G1", "instrument": "XAUUSD", "side": "short", "near": 3652.0, "far": 3660.0, "target": 3620.0},
+    {"id": "E1", "instrument": "EURUSD", "side": "long", "near": 1.0820, "far": 1.0805, "target": 1.0880,
+     "stop": 1.0800, "valid_from": "2026-12-04 07:00"}
+  ]
+}
