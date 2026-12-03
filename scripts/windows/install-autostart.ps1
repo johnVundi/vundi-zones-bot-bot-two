@@ -20,6 +20,14 @@ if ($Uninstall) {
     return
 }
 
+$supervisors = Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe' OR Name = 'pwsh.exe'" |
+    Where-Object { $_.CommandLine -match 'supervise\.ps1' -and $_.CommandLine -match [regex]::Escape($Repo) }
+if ($supervisors) {
+    Write-Host 'Vundi Zones is already running in the background. Nothing to do.' -ForegroundColor Green
+    Write-Host 'Watch:  powershell -File scripts\windows\watch-bot.ps1        (shadow: add  shadow)'
+    Write-Host 'Restart: run stop-bot.ps1, then start-bot.ps1'
+    return
+}
 $running = Get-CimInstance Win32_Process -Filter "Name = 'python.exe' OR Name = 'uv.exe'" |
     Where-Object { $_.CommandLine -match 'vundi_zones\.app|vundi-zones' }
 if ($running) {
